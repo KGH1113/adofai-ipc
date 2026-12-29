@@ -9,6 +9,7 @@ export interface MessageSession {
   start(): Promise<void>;
   close(): void;
   checkConnection(): void;
+  reconnect(): Promise<boolean>;
   onState(listener: (state: IpcConnectionState) => void): () => void;
   namespace(name: string, protocolMajor?: number): MessageChannel;
 }

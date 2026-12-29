@@ -17,6 +17,7 @@ export class MessageConnection implements MessageSession {
   private bindings: Array<() => void> = [];
   private stopped = false;
   private recovering = false;
+  private manual?: { result: Promise<boolean>; finish: (connected: boolean) => void };
   private _state: IpcConnectionState = "disconnected";
   private readonly timeoutMs: number;
   private readonly startPort: number;
@@ -67,13 +68,37 @@ export class MessageConnection implements MessageSession {
     return this.starting;
   }
   private async startOnce(): Promise<void> {
-    try { const session = await this.discover(); this.bind(session.transport, session.welcome); }
+    try { await this.discoverAndBind(); }
     catch (error) {
       if (error instanceof IpcProtocolMismatchError) { this.incompatible(error); throw error; }
       if (this.stopped) throw error;
       // Absence is transient: keep the same channels and listeners until the game starts.
       if (!this.recovering) void this.recover();
     }
+  }
+  private async discoverAndBind(): Promise<void> {
+    try {
+      const session = await this.discover();
+      this.bind(session.transport, session.welcome);
+    } finally {
+      this.finishManual(!!this.transport && this.state === "connected");
+    }
+  }
+  private finishManual(connected: boolean): void {
+    this.manual?.finish(connected);
+    this.manual = undefined;
+  }
+  /** Join the current scan or wake the recovery loop, replacing a retained socket immediately. */
+  reconnect(): Promise<boolean> {
+    if (this.stopped) return Promise.resolve(false);
+    if (this.manual) return this.manual.result;
+    let finish!: (connected: boolean) => void;
+    const result = new Promise<boolean>(resolve => { finish = resolve; });
+    this.manual = { result, finish };
+    if (this.transport) this.lost(this.transport);
+    if (this.recovering) this.wakeRetry?.();
+    else if (!this.starting) void this.start().catch(() => {});
+    return result;
   }
   close(): void {
     if (this.stopped) return;
@@ -86,7 +111,8 @@ export class MessageConnection implements MessageSession {
     else this.wakeRetry?.();
   }
   private shutdown(state: "closed" | "incompatible"): void {
-    this.stopped = true; clearTimeout(this.retryTimer); this.wakeRetry?.(); this.wakeRetry = undefined;
+    this.stopped = true;
+    this.finishManual(false); clearTimeout(this.retryTimer); this.wakeRetry?.(); this.wakeRetry = undefined;
     this.cancelProbe?.();
     this.clearHeartbeat();
     for (const unbind of this.bindings) unbind(); this.bindings = [];
@@ -195,11 +221,16 @@ export class MessageConnection implements MessageSession {
     this.recovering = true; let attempt = 0;
     try {
       while (!this.stopped && !this.transport) {
-        await new Promise<void>(resolve => { this.wakeRetry = resolve; this.retryTimer = setTimeout(resolve, Math.min(5000, 250 * 2 ** Math.min(attempt++, 5)) + Math.random() * 150); });
+        await new Promise<void>(resolve => {
+          if (this.manual) return resolve();
+          this.wakeRetry = resolve;
+          const delay = Math.min(5000, 250 * 2 ** Math.min(attempt++, 5)) + Math.random() * 150;
+          this.retryTimer = setTimeout(resolve, delay);
+        });
         clearTimeout(this.retryTimer); this.retryTimer = undefined;
         this.wakeRetry = undefined;
         if (this.stopped) return;
-        try { const session = await this.discover(); this.bind(session.transport, session.welcome); }
+        try { await this.discoverAndBind(); }
         catch (error) { if (error instanceof IpcProtocolMismatchError) { this.incompatible(error); return; } }
       }
     } finally { this.recovering = false; if (!this.stopped && !this.transport && this.state === "reconnecting") void this.recover(); }
