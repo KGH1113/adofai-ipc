@@ -6,7 +6,7 @@ connection discovery, reconnection, app registration and contract validation.
 ## Install
 
 ```sh
-npm install --save-exact adofai-ipc@2.2.0
+npm install --save-exact adofai-ipc@2.3.0
 ```
 
 The ADOFAI mod must include the compatible ADOFAI-IPC 2.1 runtime bundle. This

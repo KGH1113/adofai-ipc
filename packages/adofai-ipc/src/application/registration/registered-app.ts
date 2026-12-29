@@ -52,6 +52,8 @@ export class RegisteredApp {
     for (const binding of this.bindings.values()) binding.dispose();
     this.bindings.clear(); this.offState(); this.connection.close();
   }
+  /** Replace a stale socket or join discovery. Await channel.ready() separately for registration. */
+  async reconnect(): Promise<boolean> { this.check(); return this.connection.reconnect(); }
   /** Recheck app availability when the page returns from suspension. */
   checkConnection(): void { this.check(); this.connection.checkConnection(); }
   private check(): void { if (this.lifetime.signal.aborted) throw this.lifetime.signal.reason; }

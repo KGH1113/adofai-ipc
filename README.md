@@ -27,7 +27,7 @@ TypeSpec 계약에서 C#·TypeScript API를 생성합니다. 모드는 `Register
 메서드를 구현하고, 앱은 `registerApp()`과 `use()`로 얻은 채널에서 호출합니다.
 모드는 등록된 앱을 선택해 먼저 호출하거나 요청한 앱에 응답할 수 있습니다. SDK가 연결·재접속·직렬화와 입력·결과 검증을 처리합니다.
 
-제품 버전은 **2.2.0**입니다. v1은 별도로 릴리즈하지 않으며 v0에서 바로 v2로 전환합니다.
+제품 버전은 **2.3.0**입니다. v1은 별도로 릴리즈하지 않으며 v0에서 바로 v2로 전환합니다.
 
 ## Architecture
 
@@ -68,7 +68,7 @@ JavaScript SDK는 npm에서 설치합니다. 소비 앱의 `package-lock.json` �
 배포 tarball의 버전과 무결성을 고정합니다.
 
 ```bash
-npm install --save-exact adofai-ipc@2.2.0
+npm install --save-exact adofai-ipc@2.3.0
 ```
 
 TypeSpec 계약에서 양쪽 API를 생성합니다. 문자열·불리언·`int32`·`float64`·`safeint`, 배열, nullable,

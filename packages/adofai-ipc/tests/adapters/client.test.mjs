@@ -177,3 +177,36 @@ test("channels created before start can install snapshot listeners first", async
   const channel = connection.namespace("test-mod"); let snapshot; channel.on("state.snapshot", payload => { snapshot = payload; });
   await connection.start(); await channel.whenReady(); assert.equal(snapshot.revision, 1); connection.close();
 });
+
+test("manual retry replaces a retained socket and joins one scan", async t => {
+  const probes = [];
+  const connection = await connectIpc({ startPort: 32145, endPort: 32145, transportFactory: () => {
+    const probe = new Transport({ fail: probes.length === 1 }); probes.push(probe); return probe;
+  } });
+  t.after(() => connection.close());
+  connection.checkConnection();
+  const first = connection.reconnect();
+  assert.equal(connection.reconnect(), first);
+  assert.equal(await first, false);
+  assert.equal(probes[0].closed, 1);
+  assert.equal(probes.length, 2);
+  assert.equal(await connection.reconnect(), true);
+  assert.equal(probes.length, 3);
+  assert.equal(connection.state, "connected");
+});
+
+test("manual retry joins automatic discovery and settles on close", async () => {
+  let count = 0;
+  const connection = await connectIpc({ startPort: 32145, endPort: 32145, transportFactory: () => {
+    const probe = new Transport({ fail: true });
+    if (++count > 1) probe.connect = () => new Promise(() => {});
+    return probe;
+  } });
+  connection.checkConnection();
+  await until(() => count === 2);
+  const result = connection.reconnect();
+  await tick();
+  assert.equal(count, 2);
+  connection.close();
+  assert.equal(await result, false);
+});

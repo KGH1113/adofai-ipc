@@ -61,6 +61,8 @@ See [Runtime rules](/docs/en/reference/lifecycle/) for call errors and retry con
 
 ## Reconnection and state queries
 
+For a manual retry, call `await app.reconnect()`. It replaces the current socket, skips the retry delay and joins any scan in progress. A result of `false` means this scan did not connect. Automatic recovery continues unless disposed or incompatible. After `true`, await `channel.ready()` for registration. Replacing the socket interrupts in-flight calls. Use `app.checkConnection()` for a non-destructive check on browser resume.
+
 `onStatus()` immediately delivers the current status and then reports changes. `ready` means app registration has completed, so you can query a snapshot on both initial connection and reconnection.
 
 ```ts
